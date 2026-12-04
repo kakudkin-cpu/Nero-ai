@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090d">
+<title>NERO AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09090d;color:#f5f5fa;font-family:Arial,sans-serif}
+.app{display:flex;height:100dvh}
+.sidebar{width:255px;background:#101016;border-right:1px solid #292934;padding:20px;display:flex;flex-direction:column}
+.logo{font-size:25px;font-weight:800;letter-spacing:2px;margin-bottom:30px}
+.logo span{color:#a78bfa}
+button{cursor:pointer}
+.new,.sidebtn{background:#22212d;color:white;border:1px solid #373342;padding:12px;border-radius:10px;text-align:left;margin-bottom:8px}
+.sidebtn{background:transparent;border-color:transparent;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebtn:hover,.new:hover{background:#292635}
+.history{margin-top:25px;color:#888;font-size:12px}
+#chatList{overflow:auto;margin-top:8px}
+.profile{margin-top:auto;border-top:1px solid #292934;padding-top:15px;color:#aaa;font-size:13px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:65px;border-bottom:1px solid #292934;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.model{color:#aaa;font-size:13px}
+.action{background:#a78bfa;color:#100d18;border:0;padding:10px 15px;border-radius:10px;font-weight:bold}
+.content{flex:1;overflow:auto;padding:25px;display:flex;flex-direction:column;align-items:center}
+.welcome{text-align:center;margin:auto;max-width:600px}
+.symbol{font-size:45px;color:#a78bfa}
+h1{font-size:35px;margin:12px 0}
+.sub{color:#9292a2;line-height:1.6}
+.messages{width:min(760px,100%);margin:auto;display:flex;flex-direction:column;gap:15px}
+.msg{padding:14px 17px;border-radius:15px;line-height:1.6;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#282536;align-self:flex-end}
+.ai{background:#171720;align-self:flex-start}
+.bottom{width:min(760px,100%);padding:15px 20px 22px;margin:auto}
+.inputbox{display:flex;gap:10px;background:#171720;border:1px solid #383844;border-radius:17px;padding:10px}
+textarea{flex:1;resize:none;background:none;border:0;outline:0;color:white;font-size:15px;min-height:45px;max-height:130px;padding:12px;font-family:inherit}
+.send{background:#a78bfa;border:0;border-radius:12px;width:45px;font-size:20px}
+.note{text-align:center;color:#666;font-size:11px;margin-top:10px}
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.panel{background:#171720;border:1px solid #393746;border-radius:18px;padding:25px;width:min(390px,100%)}
+.panel h2{margin-top:0}
+.panel input{width:100%;padding:13px;margin:7px 0 12px;background:#0d0d13;border:1px solid #393746;border-radius:10px;color:white;font-size:15px}
+.panel button{width:100%;padding:12px;border:0;border-radius:10px;margin-top:8px}
+.secondary{background:#292735;color:white}
+.status{color:#aaa;font-size:13px;line-height:1.5;min-height:20px}
+@media(max-width:650px){.sidebar{display:none}.top{padding:0 12px}h1{font-size:28px}.content{padding:15px}.bottom{padding:10px 12px 18px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="logo">NERO <span>AI</span></div>
+<button class="new" id="newChat">＋ Новый чат</button>
+<div class="history">ИСТОРИЯ ЧАТОВ</div>
+<div id="chatList"></div>
+<div class="profile" id="profile">◉ Гость</div>
+</aside>
+<main class="main">
+<header class="top">
+<div class="model">NERO AI · Ассистент</div>
+<div>
+<button class="action" id="authButton">Войти</button>
+<button class="action" id="logoutButton" hidden>Выйти</button>
+</div>
+</header>
+<section class="content" id="content">
+<div class="welcome" id="welcome">
+<div class="symbol">✦</div>
+<h1>Чем могу помочь?</h1>
+<p class="sub">Добро пожаловать в NERO AI.<br>Твоя идея. Твои возможности.</p>
+</div>
+<div class="messages" id="messages"></div>
+</section>
+<div class="bottom">
+<div class="inputbox">
+<textarea id="prompt" rows="1" placeholder="Напиши сообщение NERO AI..."></textarea>
+<button class="send" id="send">↑</button>
+</div>
+<div class="note">NERO AI находится в разработке</div>
+</div>
+</main>
+</div>
+
+<div class="modal" id="modal">
+<div class="panel">
+<h2 id="formTitle">Вход в NERO AI</h2>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Пароль">
+<button class="action" id="submitAuth">Войти</button>
+<button class="secondary" id="switchAuth">Создать аккаунт</button>
+<button class="secondary" id="closeAuth">Закрыть</button>
+<p class="status" id="status"></p>
+</div>
+</div>
+
+<script type="module">
+import { createClient } from
+'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL='https://xufjsakqmuybopderfbb.supabase.co';
+const SUPABASE_KEY='sb_publishable_z1WolYQ4cGsY2m8Oi7jQ8Q_2Kaunv_l';
+const db=createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let user=null;
+let activeChat=null;
+let isSignup=false;
+
+const $=id=>document.getElementById(id);
+const modal=$('modal');
+
+function say(text,role='ai'){
+ const el=document.createElement('div');
+ el.className='msg '+role;
+ el.textContent=text;
+ $('messages').appendChild(el);
+ $('content').scrollTop=$('content').scrollHeight;
+}
+
+function newChat(){
+ activeChat=null;
+ $('messages').innerHTML='';
+ $('welcome').style.display='block';
+ document.querySelectorAll('.sidebtn').forEach(x=>x.classList.remove('selected'));
+}
+
+async function loadChats(){
+ $('chatList').innerHTML='';
+ if(!user)return;
+ const {data,error}=await db.from('chats')
+ .select('id,title,created_at')
+ .eq('user_id',user.id)
+ .order('created_at',{ascending:false});
+ if(error){console.error(error);return}
+ for(const chat of data||[]){
+  const b=document.createElement('button');
+  b.className='sidebtn';
+  b.textContent='▤ '+chat.title;
+  b.onclick=()=>openChat(chat.id);
+  $('chatList').appendChild(b);
+ }
+}
+
+async function openChat(id){
+ activeChat=id;
+ $('welcome').style.display='none';
+ $('messages').innerHTML='';
+ const {data,error}=await db.from('messages')
+ .select('role,content')
+ .eq('chat_id',id)
+ .order('created_at',{ascending:true});
+ if(error){say('Не удалось загрузить сообщения: '+error.message);return}
+ for(const m of data||[])say(m.content,m.role==='user'?'user':'ai');
+}
+
+async function sendMessage(){
+ const text=$('prompt').value.trim();
+ if(!text)return;
+ if(!user){
+  $('status').textContent='Сначала войди в аккаунт.';
+  modal.style.display='flex';
+  return;
+ }
+ $('prompt').value='';
+ $('welcome').style.display='none';
+ say(text,'user');
+
+ try{
+  if(!activeChat){
+   const {data,error}=await db.from('chats')
+    .insert({user_id:user.id,title:text.slice(0,45)})
+    .select('id').single();
+   if(error)throw error;
+   activeChat=data.id;
+   await loadChats();
+  }
+
+  const {error}=await db.from('messages').insert({
+   chat_id:activeChat,
+   user_id:user.id,
+   role:'user',
+   content:text
+  });
+  if(error)throw error;
+
+  say('Сообщение сохранено! Настоящий ИИ будет подключён на следующем этапе.');
+ }catch(e){
+  say('Ошибка сохранения: '+e.message);
+ }
+}
+
+function updateUI(){
+ $('profile').textContent=user?'◉ '+user.email:'◉ Гость';
+ $('authButton').hidden=!!user;
+ $('logoutButton').hidden=!user;
+}
+
+$('authButton').onclick=()=>{
+ isSignup=false;
+ $('formTitle').textContent='Вход в NERO AI';
+ $('submitAuth').textContent='Войти';
+ $('switchAuth').textContent='Создать аккаунт';
+ $('status').textContent='';
+ modal.style.display='flex';
+};
+$('closeAuth').onclick=()=>modal.style.display='none';
+
+$('switchAuth').onclick=()=>{
+ isSignup=!isSignup;
+ $('formTitle').textContent=isSignup?'Регистрация':'Вход в NERO AI';
+ $('submitAuth').textContent=isSignup?'Зарегистрироваться':'Войти';
+ $('switchAuth').textContent=isSignup?'У меня уже есть аккаунт':'Создать аккаунт';
+ $('status').textContent='';
+};
+
+$('submitAuth').onclick=async()=>{
+ const email=$('email').value.trim();
+ const password=$('password').value;
+ if(!email||password.length<6){
+  $('status').textContent='Укажи email и пароль минимум из 6 символов.';
+  return;
+ }
+ $('status').textContent='Подождите...';
+ const result=isSignup
+  ?await db.auth.signUp({email,password})
+  :await db.auth.signInWithPassword({email,password});
+
+ if(result.error){
+  $('status').textContent=result.error.message;
+  return;
+ }
+ if(isSignup&&!result.data.session){
+  $('status').textContent='Проверь почту и подтверди регистрацию, затем войди.';
+  return;
+ }
+ user=result.data.user;
+ modal.style.display='none';
+ updateUI();
+ await loadChats();
+};
+
+$('logoutButton').onclick=async()=>{
+ await db.auth.signOut();
+ user=null;
+ activeChat=null;
+ updateUI();
+ $('chatList').innerHTML='';
+ newChat();
+};
+
+$('newChat').onclick=newChat;
+$('send').onclick=sendMessage;
+$('prompt').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.shiftKey){
+  e.preventDefault();sendMessage();
+ }
+});
+
+const {data}=await db.auth.getSession();
+user=data.session?.user||null;
+updateUI();
+if(user)await loadChats();
+
+db.auth.onAuthStateChange(async(event,session)=>{
+ user=session?.user||null;
+ updateUI();
+ if(user)await loadChats();
+ else $('chatList').innerHTML='';
+});
+</script>
+</body>
+</html>
